@@ -37,8 +37,10 @@ body{min-height:100vh;display:flex;flex-direction:column;background:var(--bg);co
 .rate label{font-size:.9rem;flex:1;line-height:1.35}
 .rate input{width:9em;background:transparent;border:0;color:var(--band-ink);font:800 1.9rem "Cairo",sans-serif;direction:ltr;text-align:right;outline:none}
 .rate:focus-within{box-shadow:0 0 0 3px var(--gold)}
+.linkbtn{background:none;border:0;color:var(--gold);font:inherit;text-decoration:underline;cursor:pointer;padding:0}
 .hint{margin:10px 2px 0;font-size:.85rem;opacity:.85}
 main{flex:1;padding:18px 16px 24px}
+.disc{max-width:640px;margin:0 auto 10px;font:400 .85rem "Cairo",sans-serif;line-height:1.7;direction:rtl;letter-spacing:0}
 footer{text-align:center;padding:14px 16px 20px;font:600 .95rem "Cairo",sans-serif;color:var(--muted);direction:ltr;letter-spacing:.04em}
 .row{background:var(--card);border:1px solid var(--line);border-inline-start:6px solid var(--c);border-radius:10px;padding:12px 16px 14px;margin-bottom:14px}
 .row label{display:block;font-weight:600;color:var(--c);font-size:.95rem}
@@ -60,6 +62,7 @@ footer{text-align:center;padding:14px 16px 20px;font:600 .95rem "Cairo",sans-ser
     <input id="rate" inputmode="decimal" autocomplete="off" value="120">
   </div>
   <p class="hint" id="rateHint"></p>
+  <p class="hint" id="pubLine" hidden><span id="pubText"></span> <button type="button" class="linkbtn" id="pubBtn">استعادة السعر المنشور</button></p>
 </div></div>
 <main><div class="wrap">
   <section class="row usd"><label for="usd">دولار أمريكي</label><input id="usd" inputmode="decimal" autocomplete="off" placeholder="0"><p class="words" id="w-usd"></p></section>
@@ -67,7 +70,7 @@ footer{text-align:center;padding:14px 16px 20px;font:600 .95rem "Cairo",sans-ser
   <section class="row old"><label for="old">ليرة سورية قديمة</label><input id="old" inputmode="decimal" autocomplete="off" placeholder="0"><p class="words" id="w-old"></p></section>
   <p class="note">كل ليرة سورية جديدة تساوي 100 ليرة قديمة. غيّر سعر الصرف في الأعلى وتتحدّث الأرقام فوراً.</p>
 </div></main>
-<footer>Eng.Hytham</footer>
+<footer><p class="disc">هذا التطبيق مخصّص لمساعدة الناس على حساب القيم بين الدولار والليرة السورية الجديدة والقديمة، ولا علاقة لنا بأي تسعير لسعر الصرف. يمكنك تغيير سعر الصرف يدوياً في أي وقت.</p>Eng.Hytham</footer>
 <script>
 (function(){
 var $=function(i){return document.getElementById(i)};
@@ -135,7 +138,25 @@ function fmt(v,dec){
 
 var els={usd:$("usd"),new:$("new"),old:$("old")},rateEl=$("rate");
 var source="new";
-try{var saved=localStorage.getItem("syp_rate");if(saved)rateEl.value=saved;}catch(e){}
+var manual=false,published=null;
+try{var saved=localStorage.getItem("syp_rate");if(saved){rateEl.value=saved;manual=true;}}catch(e){}
+function getJson(u){return fetch(u,{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.json();});}
+function apply(j,label){
+  if(!j||!(j.rate>0))throw 0;
+  published=j.rate;
+  $("pubText").textContent=label+": "+j.rate+(j.updated?" ("+j.updated+")":"");
+  $("pubLine").hidden=false;
+  if(!manual){rateEl.value=j.rate;update();}
+}
+getJson("api/rate").then(function(j){apply(j,"سعر الدولار في دمشق (الأعلى) من موقع الليرة اليوم");})
+.catch(function(){return getJson("rate.json?t="+Date.now()).then(function(j){apply(j,"السعر المنشور");});})
+.catch(function(){});
+$("pubBtn").addEventListener("click",function(){
+  if(!published)return;
+  manual=false;
+  try{localStorage.removeItem("syp_rate");}catch(e){}
+  rateEl.value=published;update();
+});
 
 function rate(){var r=parse(rateEl.value);return r>0?r:NaN;}
 
@@ -161,6 +182,7 @@ function update(){
   els[k].addEventListener("input",function(){source=k;update();});
 });
 rateEl.addEventListener("input",function(){
+  manual=true;
   try{localStorage.setItem("syp_rate",rateEl.value);}catch(e){}
   update();
 });
